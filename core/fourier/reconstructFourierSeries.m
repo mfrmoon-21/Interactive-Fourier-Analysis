@@ -1,8 +1,24 @@
-function x_rec = reconstructFourierSeries(X, P, n_har)
+function x_rec = reconstructFourierSeries(X, P, n_har, threshold)
+    % Reconstruct periodic signal using selected harmonics from FFT
+    %
     % Inputs:
-    %   X     - Full normalized FFT (fft(x)/N)
-    %   P     - Number of cycles in the original signal
-    %   n_har - Number of harmonics to use for reconstruction
+    %   X         - Full normalized FFT (fft(x)/N) - should be cleaned FFT
+    %   P         - Number of cycles in the original signal
+    %   n_har     - Number of harmonics to use for reconstruction
+    %   threshold - (Optional) Magnitude threshold to consider a harmonic valid
+    %               Default: 1e-10 (essentially zero-check)
+    %
+    % Output:
+    %   x_rec     - Reconstructed time-domain signal
+    %
+    % Note: This function works with the cleaned FFT output from fourierSeriesFFT
+    %       The cleaning threshold is already applied there, so we just need
+    %       to avoid numerical noise here.
+    
+    % Set default threshold if not provided
+    if nargin < 4
+        threshold = 1e-10;  % Very small, just to avoid numerical noise
+    end
     
     N = length(X);
     X_recons = zeros(size(X)); % Start with a blank spectrum
@@ -23,8 +39,9 @@ function x_rec = reconstructFourierSeries(X, P, n_har)
         end
         
         % Check if this bin actually contains significant energy
-        % (Your 'tres' logic ensures we don't pick up noise)
-        if abs(X(bin)) > 1e-6
+        % Since X should already be cleaned by fourierSeriesFFT,
+        % we only need to check if it's non-zero (avoiding numerical noise)
+        if abs(X(bin)) > threshold
             % Copy positive frequency
             X_recons(bin) = X(bin);
             % Copy negative frequency (Conjugate Symmetry)
