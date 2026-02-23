@@ -1,5 +1,5 @@
 function x = customSignal(t, T, A, isPeriodic, userExpression)
-    % Generate custom signal based on user-defined expression
+    % customSignal_v2 - Generate custom signal with step function parser support
     %
     % Inputs:
     %   t              - time vector
@@ -7,97 +7,100 @@ function x = customSignal(t, T, A, isPeriodic, userExpression)
     %   A              - amplitude scaling factor
     %   isPeriodic     - boolean flag (true for periodic, false for aperiodic)
     %   userExpression - string containing the signal definition
+    %                    Can be either:
+    %                    1. Standard MATLAB code using 'tau' and 'T'
+    %                    2. Step function format: "expr1, limit1; expr2, limit2; ..."
     %
     % Output:
     %   x - generated custom signal
     %
-    % IMPORTANT VARIABLES IN EXPRESSION:
-    %   tau - time variable (use this, not 't')
-    %         For periodic: tau is within [0, T) (one period)
-    %         For aperiodic: tau equals t (full time range)
-    %   T   - period or width parameter
-    %   x   - output signal (define this using tau and T)
+    % STEP FUNCTION FORMAT:
+    %   "expression1, limit1; expression2, limit2; expression3, limit3"
     %
-    % VALIDATED EXAMPLES:
+    %   Each segment defines:
+    %     - expression: the function value (can use tau, T, or constants)
+    %     - limit: upper boundary for this segment
     %
-    % Example 1: Square Wave (Periodic)
-    %   expr = ['x = zeros(size(tau)); ' ...
-    %           'x(tau < T/2) = 1; ' ...
-    %           'x(tau >= T/2) = -1;'];
+    % EXAMPLES:
+    %
+    % Example 1: Step Function Format (Piecewise)
+    %   expr = "1.6*tau/(T/3), T/3; -1, 2*T/3; 0.8, T";
     %   t = linspace(0, 3, 1000);
     %   x = customSignal(t, 1, 1, true, expr);
     %
-    % Example 2: Triangle Wave (Periodic)
-    %   expr = ['x = zeros(size(tau)); ' ...
-    %           'mask1 = tau < T/2; ' ...
-    %           'x(mask1) = (2/T) * tau(mask1); ' ...
-    %           'mask2 = tau >= T/2; ' ...
-    %           'x(mask2) = 2 - (2/T) * tau(mask2);'];
+    % Example 2: Simple Step Function
+    %   expr = "1, T/2; -1, T";
     %   t = linspace(0, 3, 1000);
     %   x = customSignal(t, 1, 1, true, expr);
     %
-    % Example 3: Gaussian Pulse (Aperiodic)
-    %   expr = ['x = zeros(size(tau)); ' ...
-    %           'mask = abs(tau) < 2*T; ' ...
-    %           'x(mask) = exp(-tau(mask).^2 / (T/2)^2);'];
+    % Example 3: Traditional MATLAB Code (still supported)
+    %   expr = "x = zeros(size(tau)); x(tau < T/2) = 1; x(tau >= T/2) = -1;";
+    %   t = linspace(0, 3, 1000);
+    %   x = customSignal(t, 1, 1, true, expr);
+    %
+    % Example 4: Triangular Pulse (Aperiodic)
+    %   expr = "1-abs(tau)/T, T; 0, 2*T";
     %   t = linspace(-5, 5, 1000);
     %   x = customSignal(t, 2, 1, false, expr);
-    %
-    % Example 4: Rectangular Pulse (Aperiodic)
-    %   expr = 'x = double(abs(tau) <= T/2);';
-    %   t = linspace(-5, 5, 1000);
-    %   x = customSignal(t, 2, 1, false, expr);
-    %
-    % Example 5: Sinusoidal (Periodic - One-liner)
-    %   expr = 'x = sin(2*pi*tau/T);';
-    %   t = linspace(0, 3, 1000);
-    %   x = customSignal(t, 1, 1, true, expr);
-    %
-    % COMMON MISTAKES TO AVOID:
-    %   ✗ Using 't' instead of 'tau'
-    %   ✗ Forgetting to initialize x = zeros(size(tau))
-    %   ✗ Not using masks for conditional assignments
-    %   ✗ Missing semicolons between statements
     
     % Input validation
     if nargin < 5
-        error('customSignal:NotEnoughInputs', ...
+        error('customSignal_v2:NotEnoughInputs', ...
               'Function requires 5 inputs: t, T, A, isPeriodic, userExpression');
     end
     
     if isempty(userExpression) || ~ischar(userExpression)
-        error('customSignal:InvalidExpression', ...
+        error('customSignal_v2:InvalidExpression', ...
               'userExpression must be a non-empty string');
     end
     
     if T <= 0
-        error('customSignal:InvalidPeriod', ...
+        error('customSignal_v2:InvalidPeriod', ...
               'T (period/width) must be positive');
     end
     
-    % Validate that expression uses 'tau' not 't'
-    if contains(userExpression, ' t') || contains(userExpression, '(t') || ...
-       contains(userExpression, '[t') || contains(userExpression, ',t')
-        warning('customSignal:PossibleVariableError', ...
-                ['Expression contains variable "t". Did you mean "tau"?\n' ...
-                 'Use "tau" for the time variable, not "t".']);
-    end
-    
     try
-        % Initialize output
-        x = zeros(size(t));
-        
+        % Initialize time variable
         if isPeriodic
-            % For periodic signals, use modulo to create repeating pattern
-            tau = mod(t, T); % Local time within the period
+            tau = mod(t, T); % Local time within period
         else
-            % For aperiodic signals, tau is just t (centered at t=0)
-            tau = t;
+            tau = t; % Full time range
         end
         
-        % Evaluate the user expression
-        % The expression should define x using tau and T
-        eval(userExpression);
+        % Detect format: Step function vs MATLAB code
+        % Step function has commas and semicolons but no '=' or parentheses
+        isStepFormat = contains(userExpression, ',') && ...
+                       contains(userExpression, ';') && ...
+                       ~contains(userExpression, '=');
+        
+        if isStepFormat
+            % Parse step function format
+            if isPeriodic
+                % Periodic: use standard parser
+                matlabCode = parseStepFunction(userExpression);
+            else
+                % Aperiodic: use pulse-specific parser (symmetric, zero-padded)
+                matlabCode = parseStepFunctionPulse(userExpression, T);
+            end
+            
+            % Execute generated code
+            eval(matlabCode);
+            
+        else
+            % Traditional MATLAB code format
+            x = zeros(size(t));
+            
+            % Warn if using 't' instead of 'tau'
+            if contains(userExpression, ' t') || contains(userExpression, '(t') || ...
+               contains(userExpression, '[t') || contains(userExpression, ',t')
+                warning('customSignal_v2:PossibleVariableError', ...
+                        ['Expression contains variable "t". Did you mean "tau"?\n' ...
+                         'Use "tau" for the time variable, not "t".']);
+            end
+            
+            % Execute user code
+            eval(userExpression);
+        end
         
         % Validate output
         if ~isequal(size(x), size(t))
@@ -119,12 +122,15 @@ function x = customSignal(t, T, A, isPeriodic, userExpression)
         fprintf('Error Type: %s\n', ME.identifier);
         fprintf('Message: %s\n\n', ME.message);
         fprintf('Your Expression:\n%s\n\n', userExpression);
+        fprintf('\nSupported Formats:\n');
+        fprintf('  1. Step Function: "expr1, limit1; expr2, limit2; ..."\n');
+        fprintf('     Example: "1, T/2; -1, T"\n\n');
+        fprintf('  2. MATLAB Code: Use tau, T, and x variables\n');
+        fprintf('     Example: "x = zeros(size(tau)); x(tau < T/2) = 1;"\n\n');
         fprintf('Tips:\n');
-        fprintf('  1. Use "tau" for time variable (not "t")\n');
-        fprintf('  2. Start with: x = zeros(size(tau));\n');
-        fprintf('  3. Use masks for conditions: mask = (tau < T/2);\n');
-        fprintf('  4. Check semicolons between statements\n');
-        fprintf('  5. See function help for validated examples\n');
+        fprintf('  - Use "tau" for time variable (not "t")\n');
+        fprintf('  - T is the period/width parameter\n');
+        fprintf('  - Check semicolons and commas\n');
         fprintf('==========================\n\n');
         
         rethrow(ME);
