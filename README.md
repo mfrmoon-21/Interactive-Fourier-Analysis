@@ -25,8 +25,7 @@ In MATLAB, set the current folder to the repository root, then run:
 
 ```matlab
 addpath(genpath(pwd))
-fourier_analysis_app_2    % dark theme
-fourier_analysis_app      % default theme
+fourier_analysis_app_2
 ```
 
 ## Custom signal input
@@ -44,7 +43,7 @@ Write segments as `expression, upper_limit;` using `tau` for time and `T` for pe
 ## Project structure
 
 ```
-app/             App Designer apps
+app/             App Designer app
 core/signals/    Signal generators and input parsers
 core/fourier/    FFT analysis and reconstruction
 core/metrics/    Error and spectral energy calculations
