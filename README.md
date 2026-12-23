@@ -21,12 +21,7 @@ A MATLAB App Designer tool for exploring Fourier series and Fourier transforms: 
 git clone https://github.com/mfrmoon-21/Interactive-Fourier-Analysis.git
 ```
 
-In MATLAB, set the current folder to the repository root, then run:
-
-```matlab
-addpath(genpath(pwd))
-fourier_analysis_app_2
-```
+Or download the ZIP from GitHub and extract it. Then open `run_app.m` in MATLAB and press **Run**.
 
 ## Custom signal input
 
