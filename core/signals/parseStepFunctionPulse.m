@@ -14,27 +14,31 @@ function matlabCode = parseStepFunctionPulse(userInput, T_width)
     segments = cellfun(@strtrim, segments, 'UniformOutput', false);
     segments = segments(~cellfun(@isempty, segments));
 
-    if length(segments) < 2
-        error('Need at least 2 segments: "start_expr, start_limit; expr, end_limit"');
-    end
-
-    % Extract starting limit from first segment
+    % A leading "0, limit" segment only marks where the pulse starts.
+    % Otherwise the pulse starts at tau = 0 and every segment is used.
     firstParts = strsplit(segments{1}, ',');
     if length(firstParts) ~= 2
-        error('Invalid format. Expected "expression, limit"');
+        error('parseStepFunctionPulse:InvalidFormat', 'Expected "expression, limit"');
     end
-    prevLimitStr = strtrim(firstParts{2});
+    if length(segments) > 1 && strcmp(strtrim(firstParts{1}), '0')
+        prevLimitStr = strtrim(firstParts{2});
+        firstSegment = 2;
+    else
+        prevLimitStr = '0';
+        firstSegment = 1;
+    end
 
-    % Process from segment 2 onward — each defines [prevLimit, currLimit]
-    for i = 2:length(segments)
+    for i = firstSegment:length(segments)
         segment = segments{i};
         parts = strsplit(segment, ',');
-        if length(parts) ~= 2, continue; end
+        if length(parts) ~= 2
+            error('parseStepFunctionPulse:InvalidFormat', 'Segment %d must be "expression, limit"', i);
+        end
 
         expr         = strtrim(parts{1});
         currLimitStr = strtrim(parts{2});
 
-        maskVar       = sprintf('mask%d', i-1);
+        maskVar       = sprintf('mask%d', i);
         maskCondition = sprintf('(tau >= %s & tau < %s)', prevLimitStr, currLimitStr);
         matlabCode    = [matlabCode, sprintf('%s = %s; ', maskVar, maskCondition)];
 
