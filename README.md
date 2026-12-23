@@ -13,7 +13,7 @@ A MATLAB App Designer tool for exploring Fourier series and Fourier transforms: 
 ## Requirements
 
 - MATLAB with App Designer
-- Signal Processing Toolbox (`square`, `sawtooth`, `rectangularPulse` may also need Symbolic Math Toolbox, depending on your release)
+- Signal Processing Toolbox (for `square` and `sawtooth`)
 
 ## Getting started
 

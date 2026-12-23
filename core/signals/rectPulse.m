@@ -7,5 +7,5 @@
 %   x - rectangular pulse signal
     
 function x = rectPulse(t, width, A)
-    x = A * rectangularPulse(-width/2, width/2, t);
+    x = A * double(abs(t) <= width/2);
 end

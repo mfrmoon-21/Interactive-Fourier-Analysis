@@ -723,7 +723,7 @@ f_cutoff = 10;
 
 % --- 2. Step 1: Generate Pulse (The "Base" Signal) ---
 % Note: rectangularPulse(a, b, t) is 1 when a < t < b
-x_orig = A * rectangularPulse(-width/2, width/2, t); 
+x_orig = A * double(abs(t) <= width/2); 
 N = length(x_orig);
 
 % --- 3. Step 2: Forward FFT ---
